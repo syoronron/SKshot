@@ -27,6 +27,10 @@ TypeScript / Node.js プロジェクト。
 - `src/`：React + Vite。スワイプ削除は `SwipeRow.tsx`、判定や日時計算は `logic.ts`。
 - `public/`：PWA の manifest（共有メニューからの保存 = Share Target）、Service Worker（`sw.js`）、アイコン。
 - ログインはまだない。1人用なので、外部に公開しないこと。
+- `event/`：リリース記念イベント「スクショ大掃除カフェ」の特設サイト（デモ）。
+  - `index.html` は Claude の Artifact 用（`<html>` や `<head>` を書かない形式）。静的ホスティングでは `bash event/build.sh` で `event/dist/` に組み立てる。
+  - `img/` の写真は Canva のポスターから切り出した素材。リポジトリは非公開のままにする。
+  - 日時・会場・料金・残席はすべて仮の値。フォームはどこにも送信しない。
 
 ## コマンド
 
