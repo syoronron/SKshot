@@ -232,7 +232,7 @@ export function App() {
         </div>
       </header>
 
-      <div className="layout">
+      <main className="layout">
         {(DEMO || (!pushOn && pushSupported())) && (
           <div className="notice box">
             {DEMO ? (
@@ -415,7 +415,7 @@ export function App() {
             </ul>
           </div>
         </section>
-      </div>
+      </main>
 
       {opened && (
         <Detail

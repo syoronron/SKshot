@@ -77,8 +77,15 @@ export function SwipeRow({
         onPointerCancel={up}
         onClick={() => !swiped.current && onOpen()}
         onKeyDown={(e) => {
-          if (e.key === "Enter") onOpen();
-          if (e.key === "Delete" || e.key === "Backspace") onDelete();
+          // preventDefault: 同じ Enter が開いた詳細画面のボタンを押してしまうのを防ぐ
+          if (e.key === "Enter") {
+            e.preventDefault();
+            onOpen();
+          }
+          if (e.key === "Delete" || e.key === "Backspace") {
+            e.preventDefault();
+            onDelete();
+          }
         }}
       >
         {children}

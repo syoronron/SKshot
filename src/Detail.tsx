@@ -15,6 +15,7 @@ export function Detail({
 }) {
   const [memo, setMemo] = useState(item.memo);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
   const now = new Date();
   const due = item.remindAt !== null && !item.remindedAt && item.remindAt <= now.getTime();
 
@@ -25,7 +26,23 @@ export function Detail({
   // 開いたときだけフォーカスを移す（再描画のたびに奪わない）
   useEffect(() => {
     closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return onCloseRef.current();
+      // Tab で詳細画面の外へフォーカスが出ないようにする
+      if (e.key !== "Tab" || !dialogRef.current) return;
+      const els = dialogRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), textarea, input, [tabindex]:not([tabindex="-1"])',
+      );
+      const first = els[0];
+      const last = els[els.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
@@ -35,18 +52,19 @@ export function Detail({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <section
+        ref={dialogRef}
         className="modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="detailTitle"
         onClick={(e) => e.stopPropagation()}
       >
-        <header className="modal-head">
+        <div className="modal-head">
           <h2 id="detailTitle">スクショの詳細</h2>
           <button ref={closeRef} className="btn" onClick={onClose}>
             閉じる
           </button>
-        </header>
+        </div>
 
         <div className="modal-body">
           <figure className="detail-image">
