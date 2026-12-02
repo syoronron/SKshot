@@ -11,7 +11,7 @@ import {
 import { BarChart, PieChart } from "./Charts.tsx";
 import { Detail } from "./Detail.tsx";
 import { SwipeRow } from "./SwipeRow.tsx";
-import { dailyCounts, formatWhen, reminderStatus } from "./logic.ts";
+import { dailyCounts, formatWhen, reminderStatus, uploadMessage } from "./logic.ts";
 
 type Toast = { message: string; undo?: () => void };
 
@@ -31,6 +31,8 @@ export function App() {
   const [toast, setToast] = useState<Toast | null>(initialToast);
   const [pushOn, setPushOn] = useState(true);
   const [dragging, setDragging] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [fresh, setFresh] = useState<Set<string>>(() => new Set());
   const [now, setNow] = useState(() => Date.now());
   const fileInput = useRef<HTMLInputElement>(null);
   const showToast = setToast;
@@ -84,16 +86,21 @@ export function App() {
 
   const upload = useCallback(
     async (files: File[]) => {
-      const images = files.filter((f) => f.type.startsWith("image/"));
-      if (images.length === 0) return;
+      if (files.length === 0) return;
+      setUploading(true);
       try {
-        const { saved, rejected } = await api.upload(images);
-        showToast({
-          message: `${saved.length}件保存しました${rejected.length ? `（${rejected.length}件は非対応の形式）` : ""}`,
-        });
-        await reload();
+        const { saved, rejected } = await api.upload(files);
+        showToast({ message: uploadMessage(saved.length, rejected.length) });
+        if (saved.length) {
+          setFresh(new Set(saved.map((x) => x.id)));
+          setView("all");
+          await reload();
+          document.getElementById("list")?.scrollIntoView({ block: "start" });
+        }
       } catch {
-        showToast({ message: "保存に失敗しました" });
+        showToast({ message: "保存に失敗しました。通信状態を確認して、もう一度お試しください" });
+      } finally {
+        setUploading(false);
       }
     },
     [reload, showToast],
@@ -108,7 +115,10 @@ export function App() {
         void upload(files);
       }
     };
+    // ファイルを持ち込んだときだけ反応する（ページ内の文字や画像のドラッグは無視）
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
     const onDragOver = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
       e.preventDefault();
       setDragging(true);
     };
@@ -116,6 +126,7 @@ export function App() {
       if (!e.relatedTarget) setDragging(false);
     };
     const onDrop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
       e.preventDefault();
       setDragging(false);
       void upload([...(e.dataTransfer?.files ?? [])]);
@@ -185,16 +196,27 @@ export function App() {
   const soon = reminders.filter((x) => !x.remindedAt && x.remindAt! - now < 24 * HOUR).length;
   const opened = items.find((x) => x.id === openId);
 
+  // 「新規」の印は数秒で消す
+  useEffect(() => {
+    if (fresh.size === 0) return;
+    const t = window.setTimeout(() => setFresh(new Set()), 8000);
+    return () => window.clearTimeout(t);
+  }, [fresh]);
+
   return (
-    <div className={`app ${dragging ? "dragging" : ""}`}>
+    <div className="app">
       <header className="titlebar">
         <div className="titlebar-inner">
           <div>
             <h1>スクショップ</h1>
             <p className="subtitle">スクリーンショットの保存・管理・リマインド</p>
           </div>
-          <button className="btn primary" onClick={() => fileInput.current?.click()}>
-            ＋ 追加
+          <button
+            className="btn primary"
+            disabled={uploading}
+            onClick={() => fileInput.current?.click()}
+          >
+            {uploading ? "保存中…" : "＋ 追加"}
           </button>
           <input
             ref={fileInput}
@@ -265,7 +287,7 @@ export function App() {
           )}
         </section>
 
-        <section className="list-section" aria-labelledby="listTitle">
+        <section className="list-section" id="list" aria-labelledby="listTitle">
           <div className="list-head">
             <h2 id="listTitle" className="section-title">
               スクショ一覧
@@ -312,7 +334,7 @@ export function App() {
             {shown.map((item) => {
               const due = item.remindAt !== null && !item.remindedAt && item.remindAt <= now;
               return (
-                <li key={item.id}>
+                <li key={item.id} className={fresh.has(item.id) ? "fresh" : undefined}>
                   <SwipeRow
                     label={item.memo || "スクリーンショット"}
                     onOpen={() => setOpenId(item.id)}
@@ -320,7 +342,10 @@ export function App() {
                   >
                     <img className="thumb" src={item.url} alt="" loading="lazy" draggable={false} />
                     <div className="meta">
-                      <p className={`memo ${item.memo ? "" : "none"}`}>{item.memo || "メモなし"}</p>
+                      <p className={`memo ${item.memo ? "" : "none"}`}>
+                        {fresh.has(item.id) && <span className="tag">新規</span>}
+                        {item.memo || "メモなし"}
+                      </p>
                       <p className="date">{formatWhen(item.createdAt, nowDate)} に保存</p>
                       {item.remindAt && (
                         <p className="remind">
@@ -400,6 +425,15 @@ export function App() {
           onUpdate={(patch) => void update(opened.id, patch)}
           onDelete={() => void remove(opened.id)}
         />
+      )}
+
+      {dragging && (
+        <div className="dropzone" aria-hidden="true">
+          <div className="dropzone-box">
+            <p className="dropzone-title">ここにドロップして保存</p>
+            <p>PNG・JPEG・WebP・GIF（1枚20MBまで）</p>
+          </div>
+        </div>
       )}
 
       {toast && (

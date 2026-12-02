@@ -86,3 +86,12 @@ export function reminderStatus(
   }
   return s;
 }
+
+/** 保存の結果を1文で伝える */
+export function uploadMessage(saved: number, rejected: number): string {
+  if (saved === 0)
+    return "保存できませんでした。PNG・JPEG・WebP・GIF（1枚20MBまで）に対応しています";
+  if (rejected > 0)
+    return `${saved}件保存しました。${rejected}件は形式かサイズが対応外のため保存していません`;
+  return `${saved}件保存しました`;
+}

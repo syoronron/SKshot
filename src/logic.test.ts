@@ -7,6 +7,7 @@ import {
   reminderStatus,
   swipeOutcome,
   toLocalInput,
+  uploadMessage,
 } from "./logic.ts";
 
 describe("swipeOutcome", () => {
@@ -93,5 +94,13 @@ describe("reminderStatus", () => {
         { remindAt: null, remindedAt: null },
       ]),
     ).toEqual({ scheduled: 1, notified: 1, none: 2 });
+  });
+});
+
+describe("uploadMessage", () => {
+  it("全部保存・一部だけ・保存なしを言い分ける", () => {
+    expect(uploadMessage(2, 0)).toBe("2件保存しました");
+    expect(uploadMessage(1, 1)).toContain("1件は形式かサイズが対応外");
+    expect(uploadMessage(0, 3)).toContain("保存できませんでした");
   });
 });

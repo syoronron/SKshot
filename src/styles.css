@@ -61,9 +61,31 @@ u {
   min-height: 100dvh;
   padding-bottom: 96px;
 }
-.app.dragging {
-  outline: 2px dashed var(--navy);
-  outline-offset: -8px;
+/* drop area while files are dragged over the window */
+.dropzone {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(255, 255, 255, 0.92);
+  pointer-events: none;
+}
+.dropzone-box {
+  width: min(560px, 100%);
+  border: 2px dashed var(--navy);
+  background: var(--box);
+  padding: 40px 24px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+.dropzone-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--navy);
+  margin-bottom: 6px;
 }
 
 /* ---------- buttons ---------- */
@@ -86,6 +108,10 @@ u {
 }
 .btn.primary:hover {
   background: var(--navy-hover);
+}
+.btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
 }
 .btn.danger {
   border-color: var(--accent);
@@ -267,6 +293,23 @@ u {
 }
 .list li {
   border-bottom: 1px solid var(--line);
+}
+.list li.fresh .swipe-fg {
+  background: #eef3fa;
+}
+.tag {
+  display: inline-block;
+  background: var(--navy);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 6px;
+  margin-right: 8px;
+  vertical-align: 1px;
+  line-height: 1.7;
+}
+.list-section {
+  scroll-margin-top: 90px;
 }
 .swipe {
   position: relative;
