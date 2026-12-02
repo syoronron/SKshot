@@ -6,7 +6,13 @@ import type { NewScreenshot, PushSubscriptionRecord, ScreenshotRow, Store } from
  * 本番用の保存先。表は Postgres（supabase/migrations）、画像は Storage の非公開バケットに置く。
  * サーバーからだけ、Secret key で読み書きする（ブラウザには鍵を渡さない）。
  */
-export const BUCKET = "screenshots";
+/**
+ * 名前はすべて skshot_ / skshot- 付き。
+ * 同じ Supabase プロジェクトに別のアプリ（Zicci など）が同居しても、表や画像置き場がぶつからないように。
+ */
+export const TABLE = "skshot_screenshots";
+export const SUBSCRIPTIONS = "skshot_push_subscriptions";
+export const BUCKET = "skshot-screenshots";
 
 type Row = {
   id: string;
@@ -42,7 +48,7 @@ export function createSupabaseStore(settings: SupabaseSettings): Store {
   const db = createClient(settings.url, settings.secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const table = () => db.from("screenshots");
+  const table = () => db.from(TABLE);
   const COLS = "id, mime, size, memo, created_at, remind_at, reminded_at, deleted_at";
 
   async function one(id: string): Promise<ScreenshotRow | null> {
@@ -152,7 +158,7 @@ export function createSupabaseStore(settings: SupabaseSettings): Store {
 
     async listSubscriptions() {
       const { data, error } = await db
-        .from("push_subscriptions")
+        .from(SUBSCRIPTIONS)
         .select("endpoint, subscription")
         .returns<{ endpoint: string; subscription: unknown }[]>();
       if (error) throw new StoreError("通知先の読み込みに失敗しました", error);
@@ -164,13 +170,13 @@ export function createSupabaseStore(settings: SupabaseSettings): Store {
 
     async saveSubscription(endpoint, json) {
       const { error } = await db
-        .from("push_subscriptions")
+        .from(SUBSCRIPTIONS)
         .upsert({ endpoint, subscription: JSON.parse(json) }, { onConflict: "endpoint" });
       if (error) throw new StoreError("通知先の登録に失敗しました", error);
     },
 
     async deleteSubscription(endpoint) {
-      await db.from("push_subscriptions").delete().eq("endpoint", endpoint);
+      await db.from(SUBSCRIPTIONS).delete().eq("endpoint", endpoint);
     },
   };
 }
@@ -179,10 +185,10 @@ export function createSupabaseStore(settings: SupabaseSettings): Store {
 export async function checkSupabase(settings: SupabaseSettings): Promise<string | null> {
   try {
     const db = createClient(settings.url, settings.secretKey, { auth: { persistSession: false } });
-    const t = await db.from("screenshots").select("id", { head: true, count: "exact" });
+    const t = await db.from(TABLE).select("id", { head: true, count: "exact" });
     if (t.error) {
       if (/does not exist|could not find/i.test(t.error.message))
-        return "表がありません。supabase/migrations の SQL を SQL Editor で実行してください";
+        return `表（${TABLE}）がありません。supabase/migrations の SQL を SQL Editor で実行してください`;
       if (/api key|jwt|unauthorized/i.test(t.error.message))
         return "鍵が受け付けられません。SUPABASE_SECRET_KEY を確認してください";
       return t.error.message;

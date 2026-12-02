@@ -27,6 +27,7 @@ TypeScript / Node.js プロジェクト。
 - `src/lib/store/`：保存先。Supabase の設定があれば `supabase.ts`、なければ手元でだけ `local.ts`（SQLite ＋ data/）。Vercel 上では手元用を使わない。
 - `src/lib/reminders.ts`：期限の来たリマインドの送信とゴミ箱（30日）の掃除。`/api/cron/reminders` から呼ぶ（Supabase の pg_cron が1分ごと、Vercel Cron が1日1回）。
 - `src/lib/session.ts`：ログイン（APP_PASSWORD を鍵にした署名つき Cookie、90日）。`config.ts`：環境変数の読み取りと /setup の点検。
+- Supabase は Zicci と同じプロジェクトに同居（無料プランは2プロジェクトまで）。表・バケット・定期実行・Vault の名前は必ず `skshot` 付きにし、他のアプリの表には触らない（`src/lib/store/names.test.ts` で確認）。
 - `supabase/migrations/`：表と非公開バケット。`supabase/schedule.sql`：定期実行の登録（公開URLと CRON_SECRET は Vault に置く）。
 - `public/sw.js`：プッシュ通知と、共有メニューの画像の受け取り（Cache に預けて画面側で保存）。
 - 環境変数の見本は `env.example`（`.env.*` はフックで保護しているため、この名前にしている）。

@@ -18,7 +18,7 @@
 |---|---|
 | 画面とサーバー | Next.js 16（App Router）＋ TypeScript |
 | デザイン | 自前の CSS（`src/app/globals.css`）。Tailwind CSS 4 も読み込み済み |
-| データ | Supabase の Postgres（表）と Storage（画像・非公開） |
+| データ | Supabase の Postgres（表）と Storage（画像・非公開）。Zicci と同じプロジェクトに同居（名前は skshot 付き） |
 | 公開 | Vercel |
 | 1分ごとのリマインド確認 | Supabase の pg_cron が `/api/cron/reminders` を呼ぶ（Vercel の無料プランは1日1回しか定期実行できないため） |
 | プッシュ通知 | Web Push（VAPID） |
@@ -44,18 +44,23 @@ public/sw.js             Service Worker（通知と共有メニュー）
 
 ## 公開までの手順
 
-アカウントは3つ使います：GitHub（このリポジトリ）、Supabase、Vercel。どれも無料プランで動きます。
+アカウントは3つ使います：GitHub（このリポジトリ）、Supabase（Zicci と同じプロジェクト）、Vercel。どれも無料プランで動きます。
 
-### 1. Supabase を用意する
+### 1. Supabase を用意する（Zicci のプロジェクトに同居）
 
-1. https://supabase.com で「New project」を作る。Region は **Northeast Asia (Tokyo)**
-2. 左メニューの **SQL Editor** を開き、`supabase/migrations/20261202000000_init.sql` の中身を貼り付けて **Run**
-   - 表（screenshots・push_subscriptions）と、非公開の画像置き場（screenshots バケット）ができます
-3. **Project Settings** から2つを控える
+Supabase の無料プランはプロジェクトを2つまでしか持てないため、SKshot は **Zicci と同じプロジェクト** に入れます。
+SKshot の表と画像置き場はすべて `skshot_` / `skshot-` 付きの名前なので、Zicci の表やデータには触りません。
+
+1. https://supabase.com で **Zicci のプロジェクト** を開く（新しいプロジェクトは作らない）
+2. 左メニューの **SQL Editor** で「New query」を開き、`supabase/migrations/20261202000000_init.sql` の中身を貼り付けて **Run**
+   - 次の3つができます：表 `skshot_screenshots`・`skshot_push_subscriptions`、非公開の画像置き場 `skshot-screenshots`
+   - Zicci の SQL とは別のファイルです。Zicci 側の SQL を実行し直す必要はありません
+3. **Project Settings** から2つを控える（Zicci の Vercel に入れたものと同じ値です）
    - **Data API → Project URL** … `SUPABASE_URL`
    - **API Keys → Secret key**（`sb_secret_` で始まる）… `SUPABASE_SECRET_KEY`
 
 > ⚠️ Secret key はデータを何でも読み書きできる鍵です。GitHub・チャット・スクショに載せないでください。
+> 同居しているので、この鍵があれば Zicci と SKshot の両方のデータを読み書きできます。どちらも自分だけが管理するアプリなので問題ありませんが、他の人に管理を任せるアプリとは同居させないでください。
 
 ### 2. 合言葉と通知の鍵を作る
 
@@ -77,8 +82,8 @@ npx web-push generate-vapid-keys
 
 ### 3. Vercel で公開する
 
-1. https://vercel.com に GitHub アカウントで登録する
-2. **Add New… → Project** で `SKshot` リポジトリを選んで **Import**
+1. https://vercel.com を開く（Zicci で使ったアカウントのまま）
+2. **Add New… → Project** で `SKshot` リポジトリを選んで **Import**（Zicci とは別の Vercel プロジェクトになり、URL も別になります）
 3. **Environment Variables** に次を入れる（名前と意味は `env.example` にもあります）
 
    | 名前 | 値 |
@@ -97,6 +102,7 @@ npx web-push generate-vapid-keys
 1. Supabase の **SQL Editor** に `supabase/schedule.sql` の中身を貼り付ける
 2. ★1 に公開URL、★2 に `CRON_SECRET` を書き換えて **Run**
 3. 1〜2分後、同じファイルの最後にある確認用の SQL を実行し、`status_code` が 200 なら成功
+   - pg_cron・pg_net・Vault はプロジェクト全体の機能ですが、登録するのは `skshot-reminders` という名前の予定と `skshot_` 付きの値だけです。Zicci の動きには影響しません
 
 ### 5. 動作を確認する
 
