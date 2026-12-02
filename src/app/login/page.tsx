@@ -24,7 +24,7 @@ export default async function Login({
   return (
     <div className="auth">
       <div className="auth-card">
-        <h1>スクショップ</h1>
+        <h1>SKshot</h1>
         <p className="subtitle">スクリーンショットの保存・管理・リマインド</p>
         <hr />
         {configured ? (

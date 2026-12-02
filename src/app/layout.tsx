@@ -12,11 +12,11 @@ const noto = Noto_Sans_JP({
 });
 
 export const metadata: Metadata = {
-  title: "スクショップ",
+  title: "SKshot",
   description: "スクリーンショットを保存・整理し、決めた日時にリマインドします。",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
-  appleWebApp: { capable: true, title: "スクショップ", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "SKshot", statusBarStyle: "default" },
   robots: { index: false, follow: false },
 };
 

@@ -1,4 +1,4 @@
-// スクショップの Service Worker
+// SKshot の Service Worker
 // 1) リマインドのプッシュ通知を表示し、タップでそのスクショを開く
 // 2) スマホの共有メニューから届いた画像を一時的に預かり、画面側でログイン済みのまま保存する
 
@@ -30,7 +30,7 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : {};
   event.waitUntil(
-    self.registration.showNotification(data.title || "スクショップ", {
+    self.registration.showNotification(data.title || "SKshot", {
       body: data.body || "",
       icon: "/icon-192.png",
       image: data.image,

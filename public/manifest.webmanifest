@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "スクショップ",
-  "short_name": "スクショップ",
+  "name": "SKshot",
+  "short_name": "SKshot",
   "description": "スクリーンショットを保存・整理し、決めた日時にリマインドします。",
   "lang": "ja",
   "start_url": "/",

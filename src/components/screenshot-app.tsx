@@ -244,7 +244,7 @@ export function ScreenshotApp({
         <header className="titlebar">
           <div className="titlebar-inner">
             <div>
-              <h1>スクショップ</h1>
+              <h1>SKshot</h1>
               <p className="subtitle">スクリーンショットの保存・管理・リマインド</p>
             </div>
           </div>
@@ -258,7 +258,7 @@ export function ScreenshotApp({
       <header className="titlebar">
         <div className="titlebar-inner">
           <div>
-            <h1>スクショップ</h1>
+            <h1>SKshot</h1>
             <p className="subtitle">スクリーンショットの保存・管理・リマインド</p>
           </div>
           <div className="titlebar-actions">
