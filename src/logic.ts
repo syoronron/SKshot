@@ -51,3 +51,38 @@ export function fromLocalInput(value: string): number | null {
   const t = new Date(value).getTime();
   return Number.isFinite(t) ? t : null;
 }
+
+/** 直近 days 日（今日を含む）の日ごとの件数。古い日から並ぶ */
+export function dailyCounts(
+  times: number[],
+  now: Date,
+  days = 7,
+): { label: string; count: number; isToday: boolean }[] {
+  const out = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const start = at(now, -i, 0);
+    const end = at(now, -i + 1, 0);
+    const d = new Date(start);
+    out.push({
+      label: i === 0 ? "今日" : `${d.getMonth() + 1}/${d.getDate()}`,
+      count: times.filter((t) => t >= start && t < end).length,
+      isToday: i === 0,
+    });
+  }
+  return out;
+}
+
+export type ReminderStatus = { scheduled: number; notified: number; none: number };
+
+/** リマインドの状態ごとの件数（予定・通知済み・未設定） */
+export function reminderStatus(
+  items: { remindAt: number | null; remindedAt: number | null }[],
+): ReminderStatus {
+  const s = { scheduled: 0, notified: 0, none: 0 };
+  for (const it of items) {
+    if (it.remindAt === null) s.none++;
+    else if (it.remindedAt === null) s.scheduled++;
+    else s.notified++;
+  }
+  return s;
+}

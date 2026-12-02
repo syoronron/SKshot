@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
+  dailyCounts,
   formatWhen,
   fromLocalInput,
   reminderPresets,
+  reminderStatus,
   swipeOutcome,
   toLocalInput,
 } from "./logic.ts";
@@ -56,5 +58,40 @@ describe("datetime-local 変換", () => {
     expect(toLocalInput(ms)).toBe("2026-12-02T08:07");
     expect(fromLocalInput(toLocalInput(ms))).toBe(ms);
     expect(fromLocalInput("")).toBeNull();
+  });
+});
+
+describe("dailyCounts", () => {
+  it("直近7日を古い順に数え、範囲外は数えない", () => {
+    const now = new Date(2026, 11, 2, 12);
+    const t = (d: number, h = 10) => new Date(2026, 11, d, h).getTime();
+    const nov = (d: number) => new Date(2026, 10, d, 9).getTime();
+    const r = dailyCounts([t(2), t(2, 0), t(1), nov(26), nov(25), t(3)], now);
+    expect(r.map((x) => x.label)).toEqual([
+      "11/26",
+      "11/27",
+      "11/28",
+      "11/29",
+      "11/30",
+      "12/1",
+      "今日",
+    ]);
+    expect(r.at(-1)!.count).toBe(2);
+    expect(r.at(-2)!.count).toBe(1);
+    expect(r[0].count).toBe(1);
+    expect(r.reduce((a, x) => a + x.count, 0)).toBe(4); // 11/25 と 12/3 は範囲外
+  });
+});
+
+describe("reminderStatus", () => {
+  it("予定・通知済み・未設定に分ける", () => {
+    expect(
+      reminderStatus([
+        { remindAt: 1, remindedAt: null },
+        { remindAt: 1, remindedAt: 2 },
+        { remindAt: null, remindedAt: null },
+        { remindAt: null, remindedAt: null },
+      ]),
+    ).toEqual({ scheduled: 1, notified: 1, none: 2 });
   });
 });

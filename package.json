@@ -10,7 +10,8 @@
     "start": "NODE_ENV=production tsx server/index.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:demo": "node scripts/build-artifact.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

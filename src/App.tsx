@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  DEMO,
   api,
   isPushSubscribed,
   pushSupported,
@@ -7,9 +8,10 @@ import {
   type Screenshot,
   type View,
 } from "./api.ts";
+import { BarChart, PieChart } from "./Charts.tsx";
 import { Detail } from "./Detail.tsx";
 import { SwipeRow } from "./SwipeRow.tsx";
-import { formatWhen } from "./logic.ts";
+import { dailyCounts, formatWhen, reminderStatus } from "./logic.ts";
 
 type Toast = { message: string; undo?: () => void };
 
@@ -19,6 +21,7 @@ const sharedCount = initialParams.get("shared");
 const initialToast: Toast | null =
   sharedCount !== null ? { message: `${sharedCount}件保存しました` } : null;
 const initialOpenId = initialParams.get("open");
+const HOUR = 3_600_000;
 
 export function App() {
   const [view, setView] = useState<View>("all");
@@ -28,6 +31,7 @@ export function App() {
   const [toast, setToast] = useState<Toast | null>(initialToast);
   const [pushOn, setPushOn] = useState(true);
   const [dragging, setDragging] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const fileInput = useRef<HTMLInputElement>(null);
   const showToast = setToast;
 
@@ -39,28 +43,44 @@ export function App() {
 
   const reload = useCallback(async () => {
     try {
-      setItems(await api.list(view));
+      setItems(await api.list("all"));
     } catch {
       showToast({ message: "読み込みに失敗しました" });
     }
-  }, [view, showToast]);
+  }, [showToast]);
 
   useEffect(() => {
     let cancelled = false;
     api
-      .list(view)
+      .list("all")
       .then((xs) => !cancelled && setItems(xs))
       .catch(() => !cancelled && showToast({ message: "読み込みに失敗しました" }))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
-  }, [view, showToast]);
+  }, [showToast]);
 
   useEffect(() => {
-    if (location.search) history.replaceState(null, "", "/");
+    if (location.search) history.replaceState(null, "", location.pathname);
     void isPushSubscribed().then(setPushOn);
   }, []);
+
+  // 時刻の表示を1分ごとに更新。デモ版は期限の来たリマインドをここで知らせる
+  useEffect(() => {
+    const tick = async () => {
+      setNow(Date.now());
+      if (!api.tick) return;
+      const due = await api.tick(Date.now()).catch(() => []);
+      if (due.length) {
+        showToast({ message: `リマインド：${due[0].memo || "保存したスクショを確認しましょう"}` });
+        await reload();
+      }
+    };
+    void tick();
+    const t = window.setInterval(tick, 30_000);
+    return () => window.clearInterval(t);
+  }, [reload, showToast]);
 
   const upload = useCallback(
     async (files: File[]) => {
@@ -131,24 +151,6 @@ export function App() {
     }
   };
 
-  const update = async (id: string, patch: { memo?: string; remindAt?: number | null }) => {
-    try {
-      const updated = await api.update(id, patch);
-      setItems((xs) => xs.map((x) => (x.id === id ? updated : x)));
-      if (patch.remindAt !== undefined) {
-        if (view === "reminders") await reload();
-        if (!patch.remindAt) return showToast({ message: "リマインドを解除しました" });
-        // 初めてリマインドを設定したときに通知の許可を求める
-        const notifiable = pushOn || (pushSupported() && (await enablePush(true)));
-        showToast({
-          message: `${formatWhen(patch.remindAt, new Date())} にリマインドします${notifiable ? "" : "（通知はオフです）"}`,
-        });
-      }
-    } catch {
-      showToast({ message: "更新に失敗しました" });
-    }
-  };
-
   const enablePush = async (silent = false): Promise<boolean> => {
     const ok = await subscribePush().catch(() => false);
     setPushOn(ok);
@@ -157,99 +159,238 @@ export function App() {
     return ok;
   };
 
-  const now = new Date();
+  const update = async (id: string, patch: { memo?: string; remindAt?: number | null }) => {
+    try {
+      const updated = await api.update(id, patch);
+      setItems((xs) => xs.map((x) => (x.id === id ? updated : x)));
+      if (patch.remindAt === undefined) return;
+      if (!patch.remindAt) return showToast({ message: "リマインドを解除しました" });
+      // 初めてリマインドを設定したときに通知の許可を求める（デモ版はアプリ内で知らせる）
+      const notifiable = DEMO || pushOn || (pushSupported() && (await enablePush(true)));
+      showToast({
+        message: `${formatWhen(patch.remindAt, new Date())} にリマインドします${notifiable ? "" : "（通知はオフです）"}`,
+      });
+    } catch {
+      showToast({ message: "更新に失敗しました" });
+    }
+  };
+
+  const nowDate = new Date(now);
+  const reminders = useMemo(
+    () => items.filter((x) => x.remindAt !== null).sort((a, b) => a.remindAt! - b.remindAt!),
+    [items],
+  );
+  const shown = view === "reminders" ? reminders : items;
+  const status = reminderStatus(items);
+  const soon = reminders.filter((x) => !x.remindedAt && x.remindAt! - now < 24 * HOUR).length;
   const opened = items.find((x) => x.id === openId);
 
   return (
     <div className={`app ${dragging ? "dragging" : ""}`}>
-      <header className="top">
-        <h1 className="logo">
-          SKshop <small>スクショップ</small>
-        </h1>
-        <button className="primary" onClick={() => fileInput.current?.click()}>
-          ＋ 追加
-        </button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          onChange={(e) => {
-            void upload([...(e.target.files ?? [])]);
-            e.target.value = "";
-          }}
-        />
+      <header className="titlebar">
+        <div className="titlebar-inner">
+          <div>
+            <h1>スクショップ</h1>
+            <p className="subtitle">スクリーンショットの保存・管理・リマインド</p>
+          </div>
+          <button className="btn primary" onClick={() => fileInput.current?.click()}>
+            ＋ 追加
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              void upload([...(e.target.files ?? [])]);
+              e.target.value = "";
+            }}
+          />
+        </div>
       </header>
 
-      {!pushOn && pushSupported() && (
-        <button className="banner" onClick={() => void enablePush()}>
-          通知をオンにすると、リマインドが届きます
-        </button>
-      )}
-
-      <nav className="tabs" role="tablist">
-        {(["all", "reminders"] as const).map((v) => (
-          <button
-            key={v}
-            role="tab"
-            aria-selected={view === v}
-            className={view === v ? "active" : ""}
-            onClick={() => setView(v)}
-          >
-            {v === "all" ? "すべて" : "リマインド"}
-          </button>
-        ))}
-      </nav>
-
-      <main>
-        {!loading && items.length === 0 && (
-          <div className="empty">
-            {view === "all" ? (
-              <>
-                <span className="count" aria-hidden="true">
-                  0
-                </span>
-                <p className="title">スクショを保存しましょう</p>
-                <p className="muted">
-                  「＋ 追加」、貼り付け、ドラッグ&ドロップ、スマホの共有メニューから保存できます
-                </p>
-              </>
+      <div className="layout">
+        {(DEMO || (!pushOn && pushSupported())) && (
+          <div className="notice box">
+            {DEMO ? (
+              <p>
+                <strong>デモ版です。</strong>
+                データはこのブラウザにだけ保存されます。リマインドは通知の代わりに画面下に表示します。
+              </p>
             ) : (
               <>
-                <p className="title">リマインド予定はありません</p>
-                <p className="muted">スクショを開いて、思い出したい日時を選んでください</p>
+                <p>
+                  <strong>通知がオフです。</strong>オンにすると、指定した日時に知らせます。
+                </p>
+                <button className="btn" onClick={() => void enablePush()}>
+                  通知をオンにする
+                </button>
               </>
             )}
           </div>
         )}
-        <ul className="list">
-          {items.map((item) => {
-            const overdue = item.remindAt !== null && item.remindAt <= now.getTime();
-            return (
-              <li key={item.id}>
-                <SwipeRow
-                  label={item.memo || "スクリーンショット"}
-                  onOpen={() => setOpenId(item.id)}
-                  onDelete={() => void remove(item.id)}
+
+        <section className="kpis" aria-labelledby="kpiTitle">
+          <h2 id="kpiTitle" className="section-title">
+            保存の状況
+          </h2>
+          <dl className="box kpi-grid">
+            <div>
+              <dt>保存</dt>
+              <dd>
+                <b>{items.length}</b>件
+              </dd>
+            </div>
+            <div>
+              <dt>リマインド予定</dt>
+              <dd>
+                <b>{status.scheduled}</b>件
+              </dd>
+            </div>
+            <div>
+              <dt>通知済み</dt>
+              <dd>
+                <b>{status.notified}</b>件
+              </dd>
+            </div>
+          </dl>
+          {soon > 0 && (
+            <p className="alert">
+              <strong>
+                <u>24時間以内のリマインドが{soon}件</u>
+              </strong>
+              あります。
+            </p>
+          )}
+        </section>
+
+        <section className="list-section" aria-labelledby="listTitle">
+          <div className="list-head">
+            <h2 id="listTitle" className="section-title">
+              スクショ一覧
+            </h2>
+            <nav className="tabs" role="tablist" aria-label="表示の切り替え">
+              {(["all", "reminders"] as const).map((v) => (
+                <button
+                  key={v}
+                  role="tab"
+                  aria-selected={view === v}
+                  className={view === v ? "active" : ""}
+                  onClick={() => setView(v)}
                 >
-                  <img className="thumb" src={item.url} alt="" loading="lazy" draggable={false} />
-                  <div className="meta">
-                    <p className={`memo ${item.memo ? "" : "none"}`}>{item.memo || "メモなし"}</p>
-                    <p className="date">{formatWhen(item.createdAt, now)} に保存</p>
-                    {item.remindAt && (
-                      <span className={`badge ${overdue ? "overdue" : ""}`}>
-                        {formatWhen(item.remindAt, now)}
-                      </span>
-                    )}
-                  </div>
-                </SwipeRow>
+                  {v === "all" ? `すべて（${items.length}）` : `リマインド（${reminders.length}）`}
+                </button>
+              ))}
+            </nav>
+          </div>
+
+          {!loading && shown.length === 0 && (
+            <div className="box empty">
+              {view === "all" ? (
+                <>
+                  <h3>まだ保存がありません</h3>
+                  <ul>
+                    <li>右上の「追加」から画像を選ぶ</li>
+                    <li>Ctrl+V（⌘V）で貼り付ける</li>
+                    <li>画像をこの画面にドラッグする</li>
+                  </ul>
+                </>
+              ) : (
+                <>
+                  <h3>リマインドの予定はありません</h3>
+                  <ul>
+                    <li>一覧からスクショを開く</li>
+                    <li>「リマインド」で日時を選ぶ</li>
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+
+          <ul className="list">
+            {shown.map((item) => {
+              const due = item.remindAt !== null && !item.remindedAt && item.remindAt <= now;
+              return (
+                <li key={item.id}>
+                  <SwipeRow
+                    label={item.memo || "スクリーンショット"}
+                    onOpen={() => setOpenId(item.id)}
+                    onDelete={() => void remove(item.id)}
+                  >
+                    <img className="thumb" src={item.url} alt="" loading="lazy" draggable={false} />
+                    <div className="meta">
+                      <p className={`memo ${item.memo ? "" : "none"}`}>{item.memo || "メモなし"}</p>
+                      <p className="date">{formatWhen(item.createdAt, nowDate)} に保存</p>
+                      {item.remindAt && (
+                        <p className="remind">
+                          <span className="k">リマインド</span>
+                          {due ? (
+                            <strong className="due">
+                              <u>{formatWhen(item.remindAt, nowDate)}（期限）</u>
+                            </strong>
+                          ) : item.remindedAt ? (
+                            <span className="done">
+                              {formatWhen(item.remindAt, nowDate)}・通知済み
+                            </span>
+                          ) : (
+                            <strong>{formatWhen(item.remindAt, nowDate)}</strong>
+                          )}
+                        </p>
+                      )}
+                    </div>
+                  </SwipeRow>
+                </li>
+              );
+            })}
+          </ul>
+          {shown.length > 0 && <p className="hint">行を左にスワイプすると削除できます</p>}
+        </section>
+
+        <section className="charts" aria-labelledby="chartTitle">
+          <h2 id="chartTitle" className="section-title">
+            グラフ
+          </h2>
+          <figure className="chart">
+            <figcaption>直近7日の保存数（件）</figcaption>
+            <BarChart
+              data={dailyCounts(
+                items.map((x) => x.createdAt),
+                nowDate,
+              )}
+            />
+          </figure>
+          <figure className="chart">
+            <figcaption>リマインドの状態</figcaption>
+            <PieChart status={status} />
+          </figure>
+        </section>
+
+        <section className="help" aria-labelledby="helpTitle">
+          <div className="box">
+            <h2 id="helpTitle" className="box-title">
+              使い方
+            </h2>
+            <ul className="bullets">
+              <li>
+                <strong>保存</strong>：「追加」・貼り付け・ドラッグ
+                <ul>
+                  <li>スマホは共有メニューからも保存</li>
+                </ul>
               </li>
-            );
-          })}
-        </ul>
-        {items.length > 0 && <p className="hint muted small">左にスワイプで削除</p>}
-      </main>
+              <li>
+                <strong>整理</strong>：行を左にスワイプして削除
+                <ul>
+                  <li>削除後5秒間は元に戻せる</li>
+                </ul>
+              </li>
+              <li>
+                <strong>リマインド</strong>：詳細画面で日時を選ぶ
+              </li>
+            </ul>
+          </div>
+        </section>
+      </div>
 
       {opened && (
         <Detail
@@ -265,7 +406,7 @@ export function App() {
         <div className="toast" role="status">
           <span>{toast.message}</span>
           {toast.undo && (
-            <button className="ghost" onClick={toast.undo}>
+            <button className="toast-action" onClick={toast.undo}>
               元に戻す
             </button>
           )}

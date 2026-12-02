@@ -1,3 +1,5 @@
+import { demoApi } from "./demoApi.ts";
+
 export type Screenshot = {
   id: string;
   url: string;
@@ -11,12 +13,15 @@ export type Screenshot = {
 
 export type View = "all" | "reminders";
 
+/** サーバーなしのデモ版（Artifact 用）としてビルドしたとき true */
+export const DEMO = import.meta.env.VITE_DEMO === "1";
+
 async function ok(res: Response): Promise<Response> {
   if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
   return res;
 }
 
-export const api = {
+const serverApi = {
   list: async (view: View): Promise<Screenshot[]> =>
     (
       await ok(await fetch(`/api/screenshots${view === "reminders" ? "?view=reminders" : ""}`))
@@ -49,6 +54,10 @@ export const api = {
   },
 };
 
+export const api: typeof serverApi & { tick?: (now: number) => Promise<Screenshot[]> } = DEMO
+  ? demoApi
+  : serverApi;
+
 function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   const padded = (base64 + "=".repeat((4 - (base64.length % 4)) % 4))
     .replace(/-/g, "+")
@@ -57,7 +66,7 @@ function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
 }
 
 export const pushSupported = () =>
-  "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  !DEMO && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
 export async function isPushSubscribed(): Promise<boolean> {
   if (!pushSupported() || Notification.permission !== "granted") return false;

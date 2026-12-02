@@ -24,7 +24,9 @@ TypeScript / Node.js プロジェクト。
 - `server/`：Hono + Node 標準の `node:sqlite`。画像は `data/uploads/`、DB は `data/skshot.db`（`DATA_DIR` で変更可）。
   - 30秒ごとに期限の来たリマインドを Web プッシュで送り、ゴミ箱で30日を過ぎた画像を消す（`scheduler.ts`）。
   - VAPID 鍵は初回起動時に生成して DB に保存。
-- `src/`：React + Vite。スワイプ削除は `SwipeRow.tsx`、判定や日時計算は `logic.ts`。
+- `src/`：React + Vite。スワイプ削除は `SwipeRow.tsx`、判定や日時計算・グラフの集計は `logic.ts`、グラフは `Charts.tsx`。
+  - デザインの方針は `docs/design-phases.md`。
+  - `demoApi.ts`：サーバーなしで動くデモ版の保存先（IndexedDB）。`npm run build:demo` で `dist-artifact/skshot.html`（Claude Artifact 用の1枚の HTML）を作る。
 - `public/`：PWA の manifest（共有メニューからの保存 = Share Target）、Service Worker（`sw.js`）、アイコン。
 - ログインはまだない。1人用なので、外部に公開しないこと。
 - `event/`：リリース記念イベント「スクショ大掃除カフェ」の特設サイト（デモ）。
