@@ -163,7 +163,9 @@ export function App() {
   return (
     <div className={`app ${dragging ? "dragging" : ""}`}>
       <header className="top">
-        <h1>スクショップ</h1>
+        <h1 className="logo">
+          SKshop <small>スクショップ</small>
+        </h1>
         <button className="primary" onClick={() => fileInput.current?.click()}>
           ＋ 追加
         </button>
@@ -182,7 +184,7 @@ export function App() {
 
       {!pushOn && pushSupported() && (
         <button className="banner" onClick={() => void enablePush()}>
-          🔔 通知をオンにすると、リマインドが届きます
+          通知をオンにすると、リマインドが届きます
         </button>
       )}
 
@@ -205,13 +207,19 @@ export function App() {
           <div className="empty">
             {view === "all" ? (
               <>
-                <p>スクショを保存しましょう</p>
+                <span className="count" aria-hidden="true">
+                  0
+                </span>
+                <p className="title">スクショを保存しましょう</p>
                 <p className="muted">
                   「＋ 追加」、貼り付け、ドラッグ&ドロップ、スマホの共有メニューから保存できます
                 </p>
               </>
             ) : (
-              <p className="muted">リマインド予定のスクショはありません</p>
+              <>
+                <p className="title">リマインド予定はありません</p>
+                <p className="muted">スクショを開いて、思い出したい日時を選んでください</p>
+              </>
             )}
           </div>
         )}
@@ -227,11 +235,11 @@ export function App() {
                 >
                   <img className="thumb" src={item.url} alt="" loading="lazy" draggable={false} />
                   <div className="meta">
-                    <p className={item.memo ? "" : "muted"}>{item.memo || "メモなし"}</p>
-                    <p className="muted small">{formatWhen(item.createdAt, now)}</p>
+                    <p className={`memo ${item.memo ? "" : "none"}`}>{item.memo || "メモなし"}</p>
+                    <p className="date">{formatWhen(item.createdAt, now)} に保存</p>
                     {item.remindAt && (
                       <span className={`badge ${overdue ? "overdue" : ""}`}>
-                        🔔 {formatWhen(item.remindAt, now)}
+                        {formatWhen(item.remindAt, now)}
                       </span>
                     )}
                   </div>
