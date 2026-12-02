@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Screenshot } from "./api.ts";
 import { formatWhen, fromLocalInput, reminderPresets, toLocalInput } from "./logic.ts";
 
@@ -14,7 +14,23 @@ export function Detail({
   onDelete: () => void;
 }) {
   const [memo, setMemo] = useState(item.memo);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const now = new Date();
+  const overdue = item.remindAt !== null && item.remindAt <= now.getTime();
+
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+  // 開いたときだけフォーカスを移す（再描画のたびに奪わない）
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const saveMemo = () => memo !== item.memo && onUpdate({ memo });
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
@@ -26,50 +42,73 @@ export function Detail({
         onClick={(e) => e.stopPropagation()}
       >
         <header className="sheet-head">
-          <button className="ghost" onClick={onClose}>
-            閉じる
+          <button ref={closeRef} className="ghost" onClick={onClose}>
+            ← 一覧へ
           </button>
-          <span className="muted">{formatWhen(item.createdAt, now)} に保存</span>
+          <span className="sheet-date">{formatWhen(item.createdAt, now)} に保存</span>
         </header>
 
-        <a href={item.url} target="_blank" rel="noreferrer" className="sheet-image">
-          <img src={item.url} alt={item.memo || "スクリーンショット"} />
-        </a>
+        <figure className="sheet-image">
+          <a href={item.url} target="_blank" rel="noreferrer" aria-label="元のサイズで開く">
+            <img src={item.url} alt={item.memo || "スクリーンショット"} />
+          </a>
+          <i className="joint tl" aria-hidden="true" />
+          <i className="joint br" aria-hidden="true" />
+        </figure>
 
-        <label className="field">
-          <span>メモ</span>
+        <div className="block">
+          <label className="block-title" htmlFor="memo">
+            メモ
+          </label>
           <textarea
+            id="memo"
             value={memo}
             rows={2}
             maxLength={2000}
-            placeholder="何のスクショ？"
+            placeholder="何のスクショ？　例：1/31まで使えるクーポン"
             onChange={(e) => setMemo(e.target.value)}
-            onBlur={() => memo !== item.memo && onUpdate({ memo })}
+            onBlur={saveMemo}
           />
-        </label>
+        </div>
 
-        <div className="field">
-          <span>
-            リマインド
-            {item.remindAt && (
-              <strong className={item.remindedAt ? "muted" : ""}>
-                {" "}
-                {formatWhen(item.remindAt, now)}
-                {item.remindedAt ? "（通知済み）" : ""}
-              </strong>
-            )}
-          </span>
-          <div className="chips">
-            {reminderPresets(now).map((p) => (
-              <button key={p.label} className="chip" onClick={() => onUpdate({ remindAt: p.at })}>
-                {p.label}
-              </button>
-            ))}
+        <div className="block" role="group" aria-labelledby="remindTitle">
+          <div className="block-head">
+            <span className="block-title" id="remindTitle">
+              リマインド
+            </span>
+            <span
+              className={`remind-state ${item.remindAt ? (overdue ? "past" : "set") : ""}`}
+              aria-live="polite"
+            >
+              {item.remindAt
+                ? `${formatWhen(item.remindAt, now)}${item.remindedAt ? "　通知済み" : ""}`
+                : "未設定"}
+            </span>
           </div>
-          <div className="row">
+          <div className="slots">
+            {reminderPresets(now).map((p) => {
+              const [name] = p.label.split(" ");
+              const selected = item.remindAt === p.at;
+              return (
+                <button
+                  key={p.label}
+                  type="button"
+                  className="slot"
+                  aria-pressed={selected}
+                  aria-label={p.label}
+                  onClick={() => onUpdate({ remindAt: p.at })}
+                >
+                  <b>{name}</b>
+                  <span>{formatWhen(p.at, now)}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="custom">
+            <label htmlFor="remindAt">日時を指定</label>
             <input
+              id="remindAt"
               type="datetime-local"
-              aria-label="日時を指定"
               value={item.remindAt ? toLocalInput(item.remindAt) : ""}
               onChange={(e) => {
                 const at = fromLocalInput(e.target.value);
@@ -77,15 +116,15 @@ export function Detail({
               }}
             />
             {item.remindAt && (
-              <button className="ghost" onClick={() => onUpdate({ remindAt: null })}>
+              <button type="button" className="ghost" onClick={() => onUpdate({ remindAt: null })}>
                 解除
               </button>
             )}
           </div>
         </div>
 
-        <button className="danger" onClick={onDelete}>
-          削除
+        <button type="button" className="danger" onClick={onDelete}>
+          このスクショを削除
         </button>
       </section>
     </div>
