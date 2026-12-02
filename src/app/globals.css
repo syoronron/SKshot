@@ -838,3 +838,42 @@ hr {
     font-size: 13px;
   }
 }
+
+/* ---------- clipboard offer banner (under the title bar) ---------- */
+.offer {
+  max-width: calc(1120px - 32px);
+  margin: 0 auto 10px;
+  width: calc(100% - 2 * max(16px, env(safe-area-inset-left)));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-left: 4px solid var(--navy);
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.offer-thumb {
+  width: 40px;
+  height: 64px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  flex: none;
+  background: var(--bg);
+}
+.offer-body {
+  flex: 1;
+  min-width: 0;
+}
+.offer-actions {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+@media (max-width: 520px) {
+  .offer {
+    flex-wrap: wrap;
+  }
+  .offer-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

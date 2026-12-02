@@ -58,6 +58,12 @@ export function readPassword(): string | null {
   return p.length >= MIN_PASSWORD ? p : null;
 }
 
+/** iPhone のショートカットから保存するときの合言葉（任意。未設定ならその入口は使えない） */
+export function readShortcutToken(): string | null {
+  const t = env("SHORTCUT_TOKEN");
+  return t.length >= MIN_CRON_SECRET ? t : null;
+}
+
 export function readCronSecret(): string | null {
   const s = env("CRON_SECRET");
   return s.length >= MIN_CRON_SECRET ? s : null;
@@ -107,6 +113,12 @@ export function setupItems(): SetupItem[] {
       required: true,
       state: !cron ? "missing" : cron.length >= MIN_CRON_SECRET ? "ok" : "invalid",
       note: `リマインドの定期実行を確かめる合言葉（${MIN_CRON_SECRET}文字以上のランダムな文字列）`,
+    },
+    {
+      name: "SHORTCUT_TOKEN",
+      required: false,
+      state: !env("SHORTCUT_TOKEN") ? "missing" : readShortcutToken() ? "ok" : "invalid",
+      note: `iPhone のショートカットから保存するときの合言葉（${MIN_CRON_SECRET}文字以上）。未設定ならショートカットは使えない`,
     },
     {
       name: "VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY",

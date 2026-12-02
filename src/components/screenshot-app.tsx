@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { BarChart, PieChart } from "@/components/charts";
+import { ClipboardOffer } from "@/components/clipboard-offer";
 import { Detail } from "@/components/detail";
 import { SwipeRow } from "@/components/swipe-row";
 import {
@@ -285,6 +286,7 @@ export function ScreenshotApp({
             }}
           />
         </div>
+        <ClipboardOffer onAdd={upload} />
       </header>
 
       <main className="layout">

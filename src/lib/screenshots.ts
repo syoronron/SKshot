@@ -60,3 +60,16 @@ export function parsePatch(
 /** ファイルの更新日時を保存日時に使う（未来の日時は今に丸める） */
 export const savedAt = (lastModified: number, now: number) =>
   lastModified > 0 && lastModified <= now ? lastModified : now;
+
+/**
+ * 先頭の数バイトから画像の種類を判定する（送り手の Content-Type を信用しないため）。
+ * 対応外なら null
+ */
+export function sniffImageType(bytes: Uint8Array): (typeof ALLOWED_TYPES)[number] | null {
+  const starts = (sig: number[], offset = 0) => sig.every((b, i) => bytes[offset + i] === b);
+  if (starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
+  if (starts([0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (starts([0x47, 0x49, 0x46, 0x38])) return "image/gif";
+  if (starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8)) return "image/webp";
+  return null;
+}
