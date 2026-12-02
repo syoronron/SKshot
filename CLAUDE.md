@@ -20,25 +20,23 @@ TypeScript / Node.js プロジェクト。
 
 ## 構成
 
-- 個人向けのスクショ保存・管理・リマインド PWA。
-- `server/`：Hono + Node 標準の `node:sqlite`。画像は `data/uploads/`、DB は `data/skshot.db`（`DATA_DIR` で変更可）。
-  - 30秒ごとに期限の来たリマインドを Web プッシュで送り、ゴミ箱で30日を過ぎた画像を消す（`scheduler.ts`）。
-  - VAPID 鍵は初回起動時に生成して DB に保存。
-- `src/`：React + Vite。スワイプ削除は `SwipeRow.tsx`、判定や日時計算・グラフの集計は `logic.ts`、グラフは `Charts.tsx`。
-  - デザインの方針は `docs/design-phases.md`。
-  - `demoApi.ts`：サーバーなしで動くデモ版の保存先（IndexedDB）。`npm run build:demo` で `dist-artifact/skshot.html`（Claude Artifact 用の1枚の HTML）を作る。
-- `public/`：PWA の manifest（共有メニューからの保存 = Share Target）、Service Worker（`sw.js`）、アイコン。
-- ログインはまだない。1人用なので、外部に公開しないこと。
-- `event/`：リリース記念イベント「スクショ大掃除カフェ」の特設サイト（デモ）。
-  - `index.html` は Claude の Artifact 用（`<html>` や `<head>` を書かない形式）。静的ホスティングでは `bash event/build.sh` で `event/dist/` に組み立てる。
-  - `img/` の写真は Canva のポスターから切り出した素材。リポジトリは非公開のままにする。
-  - 日時・会場・料金・残席はすべて仮の値。フォームはどこにも送信しない。
+- 個人向けのスクショ保存・管理・リマインド。Next.js 16（App Router）＋ Supabase ＋ Vercel で独自のURLに公開する。公開手順は README.md。
+- 他のリポジトリ（Zicci など）のコードや見た目は流用しない。
+- Next.js 16 は学習データと違う点がある。新しい API を使う前に `node_modules/next/dist/docs/` を読む（例：middleware は proxy.ts に改名）。
+- `src/app/`：画面と API（ルートハンドラー）。ログインが必要なものは `src/proxy.ts` と各ハンドラーの両方で確かめる。
+- `src/lib/store/`：保存先。Supabase の設定があれば `supabase.ts`、なければ手元でだけ `local.ts`（SQLite ＋ data/）。Vercel 上では手元用を使わない。
+- `src/lib/reminders.ts`：期限の来たリマインドの送信とゴミ箱（30日）の掃除。`/api/cron/reminders` から呼ぶ（Supabase の pg_cron が1分ごと、Vercel Cron が1日1回）。
+- `src/lib/session.ts`：ログイン（APP_PASSWORD を鍵にした署名つき Cookie、90日）。`config.ts`：環境変数の読み取りと /setup の点検。
+- `supabase/migrations/`：表と非公開バケット。`supabase/schedule.sql`：定期実行の登録（公開URLと CRON_SECRET は Vault に置く）。
+- `public/sw.js`：プッシュ通知と、共有メニューの画像の受け取り（Cache に預けて画面側で保存）。
+- 環境変数の見本は `env.example`（`.env.*` はフックで保護しているため、この名前にしている）。
+- デザインの方針は `docs/design-phases.md`（業務用プレゼン資料風）。
 
 ## コマンド
 
 - 依存インストール: `npm ci`
-- 開発: `npm run dev`（API :8787 と Vite :5173 を同時に起動。ブラウザは :5173）
-- ビルド: `npm run build` → 本番起動: `npm start`（:8787 で API と `dist/` を配信）
+- 開発: `npm run dev`（http://localhost:3000。`.env.local` に APP_PASSWORD と CRON_SECRET が必要）
+- ビルド: `npm run build` → 起動: `npm start`
 - 型チェック: `npm run typecheck`
 - Lint: `npm run lint`
 - テスト: `npm test`（単一ファイル: `npx vitest run <path>`）
@@ -55,7 +53,7 @@ TypeScript / Node.js プロジェクト。
 
 1. 変更前に関連コードとテストを読む。
 2. 変更は小さく。ロジック変更にはテストを追加・更新する。
-3. 完了前に `npx tsc --noEmit` と `npm test` を通す。
+3. 完了前に `npm run typecheck`・`npm run lint`・`npm test`・`npm run build` を通す。
 4. コミットメッセージは Conventional Commits（`feat:`, `fix:`, `chore:` …）。
 
 ## 禁止事項

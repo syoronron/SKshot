@@ -1,0 +1,138 @@
+# スクショップ（SKshot）
+
+スクリーンショットを保存して、整理して、決めた日時にリマインドする、自分専用の Web アプリです。
+スマホではホーム画面に追加して使えます（PWA）。共有メニューから直接保存でき、リマインドはプッシュ通知で届きます。
+
+## できること
+
+| 機能 | 内容 |
+|---|---|
+| 保存 | 「追加」ボタン・貼り付け（Ctrl+V / ⌘V）・ドラッグ＆ドロップ・スマホの共有メニュー。4MB を超える画像はブラウザで自動的に縮めてから送る |
+| 管理 | 一覧、メモ、左スワイプで削除（5秒間は元に戻せる）、ゴミ箱は30日で自動的に空になる |
+| リマインド | 日時を選ぶと、その時刻にプッシュ通知。通知をタップするとそのスクショが開く |
+| 状況 | 保存数・リマインドの件数、直近7日の保存数（棒グラフ）、リマインドの状態（円グラフ） |
+
+## 技術構成
+
+| 役割 | 使うもの |
+|---|---|
+| 画面とサーバー | Next.js 16（App Router）＋ TypeScript |
+| デザイン | 自前の CSS（`src/app/globals.css`）。Tailwind CSS 4 も読み込み済み |
+| データ | Supabase の Postgres（表）と Storage（画像・非公開） |
+| 公開 | Vercel |
+| 1分ごとのリマインド確認 | Supabase の pg_cron が `/api/cron/reminders` を呼ぶ（Vercel の無料プランは1日1回しか定期実行できないため） |
+| プッシュ通知 | Web Push（VAPID） |
+
+## フォルダ構成
+
+```
+src/app/                 画面とサーバーの入口
+  page.tsx               アプリ本体（ログインが必要）
+  login/  setup/         ログイン画面、設定の点検画面
+  api/                   保存・更新・削除・通知の登録・定期実行・ログイン
+  files/[id]/            画像を返す（ログインが必要）
+  share/                 共有メニューの受け口（Service Worker が動いていないとき）
+src/components/          画面の部品（一覧・詳細・スワイプ・グラフ）
+src/lib/                 ロジック（テストあり）
+  store/                 保存先（supabase.ts＝本番、local.ts＝手元の開発用）
+  reminders.ts           リマインドの送信とゴミ箱の掃除
+  session.ts config.ts   ログインと設定の点検
+supabase/migrations/     表と画像の保存場所を作る SQL
+supabase/schedule.sql    1分ごとの定期実行を登録する SQL
+public/sw.js             Service Worker（通知と共有メニュー）
+```
+
+## 公開までの手順
+
+アカウントは3つ使います：GitHub（このリポジトリ）、Supabase、Vercel。どれも無料プランで動きます。
+
+### 1. Supabase を用意する
+
+1. https://supabase.com で「New project」を作る。Region は **Northeast Asia (Tokyo)**
+2. 左メニューの **SQL Editor** を開き、`supabase/migrations/20261202000000_init.sql` の中身を貼り付けて **Run**
+   - 表（screenshots・push_subscriptions）と、非公開の画像置き場（screenshots バケット）ができます
+3. **Project Settings** から2つを控える
+   - **Data API → Project URL** … `SUPABASE_URL`
+   - **API Keys → Secret key**（`sb_secret_` で始まる）… `SUPABASE_SECRET_KEY`
+
+> ⚠️ Secret key はデータを何でも読み書きできる鍵です。GitHub・チャット・スクショに載せないでください。
+
+### 2. 合言葉と通知の鍵を作る
+
+手元のターミナルで次を実行し、出てきた値を控えます。
+
+```bash
+openssl rand -hex 24
+```
+
+↑ が `CRON_SECRET`（定期実行の合言葉）。
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+↑ の Public Key が `VAPID_PUBLIC_KEY`、Private Key が `VAPID_PRIVATE_KEY`。
+
+ログインのパスワード `APP_PASSWORD`（8文字以上）は自分で決めます。
+
+### 3. Vercel で公開する
+
+1. https://vercel.com に GitHub アカウントで登録する
+2. **Add New… → Project** で `SKshot` リポジトリを選んで **Import**
+3. **Environment Variables** に次を入れる（名前と意味は `env.example` にもあります）
+
+   | 名前 | 値 |
+   |---|---|
+   | `SUPABASE_URL` | 手順1の Project URL |
+   | `SUPABASE_SECRET_KEY` | 手順1の Secret key |
+   | `APP_PASSWORD` | 自分で決めたパスワード |
+   | `CRON_SECRET` | 手順2の合言葉 |
+   | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | 手順2の鍵 |
+   | `VAPID_SUBJECT` | `mailto:自分のメールアドレス` |
+
+4. **Deploy** を押すと、`https://○○○.vercel.app` の公開URLができます
+
+### 4. 1分ごとの定期実行を登録する
+
+1. Supabase の **SQL Editor** に `supabase/schedule.sql` の中身を貼り付ける
+2. ★1 に公開URL、★2 に `CRON_SECRET` を書き換えて **Run**
+3. 1〜2分後、同じファイルの最後にある確認用の SQL を実行し、`status_code` が 200 なら成功
+
+### 5. 動作を確認する
+
+1. 公開URLの `/setup` を開き、必須の項目がすべて「設定済み」、データベースが「接続できました」になっているか確認
+2. 公開URLを開いてログイン
+3. スマホでは **ホーム画面に追加**（iPhone は Safari の共有ボタン →「ホーム画面に追加」）。追加したアプリから開くと、共有メニューに「スクショップ」が出ます
+4. 「通知をオンにする」を押し、テスト用に「1時間後」などのリマインドを設定して通知が届くか確認
+
+> iPhone でプッシュ通知を受け取るには、ホーム画面に追加したアプリから開いて通知を許可する必要があります（iOS 16.4 以降）。
+
+## 手元で動かす（開発用）
+
+```bash
+npm install
+cp env.example .env.local   # APP_PASSWORD と CRON_SECRET だけ入れれば動きます
+npm run dev                  # http://localhost:3000
+```
+
+Supabase を設定しないと、データは `data/` フォルダ（SQLite と画像ファイル）に保存されます。公開した環境（Vercel）では、Supabase の設定が必須です。
+
+```bash
+npm test          # ロジックのテスト
+npm run lint      # コードの点検
+npm run build     # 本番用のビルド
+```
+
+## 開発の進め方
+
+| フェーズ | 内容 | 状態 |
+|---|---|---|
+| 1 | 保存・一覧・メモ・スワイプ削除・ゴミ箱 | ✅ |
+| 2 | リマインド（Web プッシュ・1分ごとの確認） | ✅ |
+| 3 | 共有メニューから保存・PWA・グラフ | ✅ |
+| 4 | 複数人で使えるログイン（人ごとのデータ分離） | |
+| 5 | 画像の文字を読み取り、締切などからリマインドを提案 | |
+
+## イベント特設サイト
+
+`event/` はリリース記念イベントの特設サイト（デモ）です。アプリとは別に `bash event/build.sh` で組み立てます。

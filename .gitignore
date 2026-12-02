@@ -10,5 +10,6 @@ coverage/
 .claude/settings.local.json
 CLAUDE.local.md
 data/
-dist-demo/
-dist-artifact/
+.next/
+next-env.d.ts
+*.tsbuildinfo
