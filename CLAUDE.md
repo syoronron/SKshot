@@ -2,6 +2,22 @@
 
 TypeScript / Node.js プロジェクト。
 
+## 答え方
+- 日本語で答える。
+- Cavemanモードで答える。短い文、前置きなし、答えやコードを先に書く。
+  - プラグイン caveman が入っていれば `/caveman:caveman` の指示に従う。
+  - 「普通に答えて」と言われたら通常の答え方に戻す。
+
+## コードを書くとき
+- Karpathy guidelines に従う（プラグイン Agent Protocols のスキル `agent-protocols:karpathy-guidelines`）。
+  - 作り込みすぎない。頼まれた範囲だけを変える。
+  - 前提が不確かなら、先に言う。
+  - 「何ができたら完成か」を確かめられる形で決めてから作る。
+
+## セッションの終わり
+- 「続きはまた今度」「今日はここまで」などと言われたら、handoff で作業内容を保存する（プラグイン handoff のスキル `handoff:save`）。
+- 保存したものはコミットして push する。クラウド環境はセッションが終わると消えるため。
+
 ## コマンド
 
 - 依存インストール: `npm ci`
@@ -42,6 +58,7 @@ TypeScript / Node.js プロジェクト。
 | `.claude/hooks/` | フックスクリプト |
 | `.claude/commands/` | カスタムスラッシュコマンド |
 | `.claude/agents/` | サブエージェント定義 |
-| `.claude/skills/` | スキル |
+| `.claude/skills/new-feature/` | 新機能追加の標準手順スキル |
+| `.claude/skills/natural-slides/` | 日本語スライド作成スキル（[yoshitakagiii/natural-slides](https://github.com/yoshitakagiii/natural-slides) v1.1.0, MIT）。ブランド設定を決めたら同フォルダに `brand.md` として保存し、コミットする |
 | `.mcp.json` | プロジェクト共有 MCP サーバ |
 | `CLAUDE.local.md` | 個人用メモリ（git 管理外） |
