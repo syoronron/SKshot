@@ -18,16 +18,25 @@ TypeScript / Node.js プロジェクト。
 - 「続きはまた今度」「今日はここまで」などと言われたら、handoff で作業内容を保存する（プラグイン handoff のスキル `handoff:save`）。
 - 保存したものはコミットして push する。クラウド環境はセッションが終わると消えるため。
 
+## 構成
+
+- 個人向けのスクショ保存・管理・リマインド PWA。
+- `server/`：Hono + Node 標準の `node:sqlite`。画像は `data/uploads/`、DB は `data/skshot.db`（`DATA_DIR` で変更可）。
+  - 30秒ごとに期限の来たリマインドを Web プッシュで送り、ゴミ箱で30日を過ぎた画像を消す（`scheduler.ts`）。
+  - VAPID 鍵は初回起動時に生成して DB に保存。
+- `src/`：React + Vite。スワイプ削除は `SwipeRow.tsx`、判定や日時計算は `logic.ts`。
+- `public/`：PWA の manifest（共有メニューからの保存 = Share Target）、Service Worker（`sw.js`）、アイコン。
+- ログインはまだない。1人用なので、外部に公開しないこと。
+
 ## コマンド
 
 - 依存インストール: `npm ci`
-- 開発サーバ: `npm run dev`
-- ビルド: `npm run build`
-- 型チェック: `npx tsc --noEmit`
-- Lint: `npm run lint`（自動修正: `npx eslint --fix <file>`）
+- 開発: `npm run dev`（API :8787 と Vite :5173 を同時に起動。ブラウザは :5173）
+- ビルド: `npm run build` → 本番起動: `npm start`（:8787 で API と `dist/` を配信）
+- 型チェック: `npm run typecheck`
+- Lint: `npm run lint`
 - テスト: `npm test`（単一ファイル: `npx vitest run <path>`）
-
-※ `package.json` 作成後、実際のスクリプト名に合わせてこの節を更新すること。
+- プッシュ通知は HTTPS か localhost でしか動かない。iPhone はホーム画面に追加した PWA のみ。
 
 ## コーディング規約
 
