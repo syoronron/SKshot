@@ -37,14 +37,11 @@ export async function POST(request: Request) {
   const store = await getStore();
   if (!store) return text("保存先（Supabase）が設定されていません", 503);
 
-  const declared = Number(request.headers.get("content-length") ?? 0);
-  if (declared > MAX_UPLOAD_BYTES + 64 * 1024)
-    return text("画像が大きすぎます。ショートカットで JPEG に変換してから送ってください", 413);
-
+  // 大きすぎても本文は最後まで受け取ってから断る（途中で返すと iPhone 側では「ネットワーク接続が切れました」になり、理由が伝わらない）
   const bytes = await readImage(request);
   if (!bytes || bytes.length === 0) return text("画像が届いていません", 400);
   if (bytes.length > MAX_UPLOAD_BYTES)
-    return text("画像が大きすぎます。ショートカットで JPEG に変換してから送ってください", 413);
+    return text("画像が大きすぎます（4MBまで）。ショートカットの「画像を変換」で画質を下げてください", 413);
   const mime = sniffImageType(bytes);
   if (!mime) return text("PNG・JPEG・WebP・GIF の画像だけ保存できます", 415);
 
