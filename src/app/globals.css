@@ -877,3 +877,39 @@ hr {
     justify-content: flex-end;
   }
 }
+
+/* ---------- summary ---------- */
+.summary-line {
+  font-size: 13px;
+  color: var(--text);
+}
+.summary-line.muted {
+  color: var(--muted);
+}
+.summary-box {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+  padding: 10px 12px;
+}
+.summary-head {
+  font-weight: 700;
+}
+.ocr-text summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--navy);
+}
+.ocr-text pre {
+  margin: 6px 0 0;
+  max-height: 200px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 13px;
+  background: var(--box);
+  padding: 8px 10px;
+}
+.field .btn {
+  justify-self: start;
+}

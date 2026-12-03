@@ -23,8 +23,8 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // ログイン画面・設定の点検・定期実行・ショートカット（合言葉で確かめる）・PWA のファイル・Next の内部ファイルは対象外
+  // ログイン画面・設定の点検・定期実行・ショートカット（合言葉で確かめる）・PWA と文字読み取りのファイル・Next の内部ファイルは対象外
   matcher: [
-    "/((?!login|setup|api/session|api/cron|api/shortcut|_next/static|_next/image|manifest.webmanifest|sw.js|icon|apple-touch-icon|favicon).*)",
+    "/((?!login|setup|api/session|api/cron|api/shortcut|_next/static|_next/image|manifest.webmanifest|sw.js|ocr/|icon|apple-touch-icon|favicon).*)",
   ],
 };

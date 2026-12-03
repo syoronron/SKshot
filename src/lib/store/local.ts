@@ -17,6 +17,9 @@ type Row = {
   remind_at: number | null;
   reminded_at: number | null;
   deleted_at: number | null;
+  text: string;
+  summary: string;
+  analyzed_at: number | null;
 };
 
 const toRow = (r: Row): ScreenshotRow => ({
@@ -28,6 +31,9 @@ const toRow = (r: Row): ScreenshotRow => ({
   remindAt: r.remind_at,
   remindedAt: r.reminded_at,
   deletedAt: r.deleted_at,
+  text: r.text,
+  summary: r.summary,
+  analyzedAt: r.analyzed_at,
 });
 
 export function createLocalStore(dataDir: string, Database: typeof DatabaseSync): Store {
@@ -51,6 +57,15 @@ export function createLocalStore(dataDir: string, Database: typeof DatabaseSync)
       created_at INTEGER NOT NULL
     );
   `);
+  // 後から足した欄（古い data/ でも動くように）
+  const cols = new Set(
+    (db.prepare("PRAGMA table_info(screenshots)").all() as { name: string }[]).map((c) => c.name),
+  );
+  if (!cols.has("text"))
+    db.exec("ALTER TABLE screenshots ADD COLUMN text TEXT NOT NULL DEFAULT ''");
+  if (!cols.has("summary"))
+    db.exec("ALTER TABLE screenshots ADD COLUMN summary TEXT NOT NULL DEFAULT ''");
+  if (!cols.has("analyzed_at")) db.exec("ALTER TABLE screenshots ADD COLUMN analyzed_at INTEGER");
   const file = (id: string) => path.join(uploadDir, id);
   const getRow = (id: string) =>
     (db.prepare("SELECT * FROM screenshots WHERE id = ?").get(id) as Row | undefined) ?? null;
@@ -81,6 +96,10 @@ export function createLocalStore(dataDir: string, Database: typeof DatabaseSync)
       if (!getRow(id)) return null;
       if (patch.memo !== undefined)
         db.prepare("UPDATE screenshots SET memo = ? WHERE id = ?").run(patch.memo, id);
+      if (patch.analysis !== undefined)
+        db.prepare(
+          "UPDATE screenshots SET text = ?, summary = ?, analyzed_at = ? WHERE id = ?",
+        ).run(patch.analysis.text, patch.analysis.summary, Date.now(), id);
       if (patch.remindAt !== undefined)
         db.prepare("UPDATE screenshots SET remind_at = ?, reminded_at = NULL WHERE id = ?").run(
           patch.remindAt,

@@ -93,3 +93,15 @@ describe("runScheduledWork", () => {
     expect(await store.get("old")).toBeNull();
   });
 });
+
+describe("要約の保存", () => {
+  it("読み取った文字と要約を保存し、要約した日時を記録する", async () => {
+    await add("a");
+    expect((await store.get("a"))!.analyzedAt).toBeNull();
+    await store.update("a", { analysis: { text: "ドリンク無料", summary: "【クーポン】ドリンク無料" } });
+    const r = (await store.get("a"))!;
+    expect(r).toMatchObject({ text: "ドリンク無料", summary: "【クーポン】ドリンク無料" });
+    expect(r.analyzedAt).not.toBeNull();
+    expect(r.remindAt).toBeNull(); // ほかの欄は変わらない
+  });
+});

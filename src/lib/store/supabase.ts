@@ -23,6 +23,9 @@ type Row = {
   remind_at: string | null;
   reminded_at: string | null;
   deleted_at: string | null;
+  text: string;
+  summary: string;
+  analyzed_at: string | null;
 };
 
 const ms = (v: string | null) => (v === null ? null : Date.parse(v));
@@ -36,6 +39,9 @@ const toRow = (r: Row): ScreenshotRow => ({
   remindAt: ms(r.remind_at),
   remindedAt: ms(r.reminded_at),
   deletedAt: ms(r.deleted_at),
+  text: r.text ?? "",
+  summary: r.summary ?? "",
+  analyzedAt: ms(r.analyzed_at ?? null),
 });
 
 class StoreError extends Error {
@@ -49,7 +55,8 @@ export function createSupabaseStore(settings: SupabaseSettings): Store {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const table = () => db.from(TABLE);
-  const COLS = "id, mime, size, memo, created_at, remind_at, reminded_at, deleted_at";
+  const COLS =
+    "id, mime, size, memo, created_at, remind_at, reminded_at, deleted_at, text, summary, analyzed_at";
 
   async function one(id: string): Promise<ScreenshotRow | null> {
     const { data, error } = await table().select(COLS).eq("id", id).maybeSingle<Row>();
@@ -100,6 +107,11 @@ export function createSupabaseStore(settings: SupabaseSettings): Store {
       if (patch.remindAt !== undefined) {
         values.remind_at = iso(patch.remindAt);
         values.reminded_at = null;
+      }
+      if (patch.analysis !== undefined) {
+        values.text = patch.analysis.text;
+        values.summary = patch.analysis.summary;
+        values.analyzed_at = new Date().toISOString();
       }
       if (Object.keys(values).length === 0) return one(id);
       const { data, error } = await table()
@@ -193,6 +205,11 @@ export async function checkSupabase(settings: SupabaseSettings): Promise<string 
         return "鍵が受け付けられません。SUPABASE_SECRET_KEY を確認してください";
       return t.error.message;
     }
+    const cols = await db
+      .from(TABLE)
+      .select("text, summary, analyzed_at", { head: true, count: "exact" });
+    if (cols.error)
+      return "要約用の欄がありません。supabase/migrations/20261203000000_summary.sql を SQL Editor で実行してください";
     const b = await db.storage.getBucket(BUCKET);
     if (b.error)
       return `画像の保存場所（${BUCKET}）がありません。SQL を最後まで実行したか確認してください`;

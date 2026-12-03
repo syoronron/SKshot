@@ -30,6 +30,7 @@ TypeScript / Node.js プロジェクト。
 - Supabase は Zicci と同じプロジェクトに同居（無料プランは2プロジェクトまで）。表・バケット・定期実行・Vault の名前は必ず `skshot` 付きにし、他のアプリの表には触らない（`src/lib/store/names.test.ts` で確認）。
 - `supabase/migrations/`：表と非公開バケット。`supabase/schedule.sql`：定期実行の登録（公開URLと CRON_SECRET は Vault に置く）。
 - スクショの検知：Web アプリは撮影の瞬間を知れない。iPhone はショートカットから `/api/shortcut/upload`（Bearer SHORTCUT_TOKEN、画像の種類は中身で判定）、PC・Android はコピー中の画像を `src/components/clipboard-offer.tsx` のバナーで提案。
+- 要約：AI・有料 API は使わない（ユーザーの指示）。ブラウザで Tesseract.js が文字を読み取り（`src/lib/ocr.ts`、部品は `scripts/copy-ocr-assets.mjs` が `public/ocr/` に置く）、`src/lib/summarize.ts` のルールで要約して保存する。未要約のものは画面を開いたときに1枚ずつ処理する。
 - `public/sw.js`：プッシュ通知と、共有メニューの画像の受け取り（Cache に預けて画面側で保存）。
 - 環境変数の見本は `env.example`（`.env.*` はフックで保護しているため、この名前にしている）。
 - デザインの方針は `docs/design-phases.md`（業務用プレゼン資料風）。

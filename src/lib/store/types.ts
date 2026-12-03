@@ -8,7 +8,15 @@ export type ScreenshotRow = {
   remindAt: number | null;
   remindedAt: number | null;
   deletedAt: number | null;
+  /** 画像から読み取った文字 */
+  text: string;
+  /** 読み取った文字から作った要約（改行区切り） */
+  summary: string;
+  /** 要約した日時。まだなら null */
+  analyzedAt: number | null;
 };
+
+export type Analysis = { text: string; summary: string };
 
 export type NewScreenshot = {
   id: string;
@@ -30,7 +38,7 @@ export interface Store {
   /** remindAt を変えたら、もう一度通知の対象にする（remindedAt を空に戻す） */
   update(
     id: string,
-    patch: { memo?: string; remindAt?: number | null },
+    patch: { memo?: string; remindAt?: number | null; analysis?: Analysis },
   ): Promise<ScreenshotRow | null>;
   /** ゴミ箱へ入れる（deletedAt に日時）／戻す（null） */
   setDeleted(id: string, deletedAt: number | null): Promise<ScreenshotRow | null>;

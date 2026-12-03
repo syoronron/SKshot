@@ -1,12 +1,14 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BUCKET, SUBSCRIPTIONS, TABLE } from "./supabase";
 
 // 同じ Supabase プロジェクトに Zicci と同居するため、名前は必ず skshot 付き
-const sql = readFileSync(
-  new URL("../../../supabase/migrations/20261202000000_init.sql", import.meta.url),
-  "utf8",
-);
+// supabase/migrations の SQL をすべて読む
+const dir = new URL("../../../supabase/migrations/", import.meta.url);
+const sql = readdirSync(dir)
+  .filter((f) => f.endsWith(".sql"))
+  .map((f) => readFileSync(new URL(f, dir), "utf8"))
+  .join("\n");
 
 describe("Supabase の名前", () => {
   it("表・画像置き場はすべて skshot 付き", () => {

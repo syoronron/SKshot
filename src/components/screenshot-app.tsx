@@ -14,6 +14,8 @@ import {
   type View,
 } from "@/lib/api-client";
 import { dailyCounts, formatWhen, reminderStatus, uploadMessage } from "@/lib/logic";
+import { readTextFromImage } from "@/lib/ocr";
+import { MAX_TEXT_CLIENT, normalizeOcr, summarize } from "@/lib/summarize";
 
 type Toast = { message: string; undo?: () => void };
 
@@ -67,6 +69,9 @@ export function ScreenshotApp({
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [fresh, setFresh] = useState<Set<string>>(() => new Set());
+  const [analyzingId, setAnalyzingId] = useState<string | null>(null);
+  const analyzeBusy = useRef(false);
+  const analyzeFailed = useRef(new Set<string>());
   const [now, setNow] = useState(() => Date.now());
   const fileInput = useRef<HTMLInputElement>(null);
   const showToast = setToast;
@@ -232,6 +237,35 @@ export function ScreenshotApp({
   const soon = reminders.filter((x) => !x.remindedAt && x.remindAt! - now < 24 * HOUR).length;
   const opened = items.find((x) => x.id === openId);
 
+  // 画像の文字を読み取って要約し、保存する（端末の中で動く。料金はかからない）
+  const analyze = useCallback(async (item: Screenshot) => {
+    if (analyzeBusy.current) return;
+    analyzeBusy.current = true;
+    setAnalyzingId(item.id);
+    try {
+      const blob = await (await fetch(item.url)).blob();
+      const raw = await readTextFromImage(blob);
+      const text = normalizeOcr(raw).slice(0, MAX_TEXT_CLIENT);
+      const { summary } = summarize(raw, item.createdAt);
+      const updated = await api.update(item.id, { analysis: { text, summary } });
+      setItems((xs) => xs.map((x) => (x.id === item.id ? updated : x)));
+    } catch {
+      analyzeFailed.current.add(item.id); // この画面を開いているあいだは、もう試さない
+    } finally {
+      analyzeBusy.current = false;
+      setAnalyzingId(null);
+    }
+  }, []);
+
+  // まだ要約していないスクショを、1枚ずつ順に要約する（ショートカットで保存したものも、開いたときにここで要約される）
+  useEffect(() => {
+    if (analyzingId) return;
+    const next = items.find((x) => x.analyzedAt === null && !analyzeFailed.current.has(x.id));
+    if (!next) return;
+    const t = window.setTimeout(() => void analyze(next), 800);
+    return () => window.clearTimeout(t);
+  }, [items, analyzingId, analyze]);
+
   // 「新規」の印は数秒で消す
   useEffect(() => {
     if (fresh.size === 0) return;
@@ -391,10 +425,19 @@ export function ScreenshotApp({
                     {/* eslint-disable-next-line @next/next/no-img-element -- ログインが必要な画像のため、最適化サーバーを通さず直接読む */}
                     <img className="thumb" src={item.url} alt="" loading="lazy" draggable={false} />
                     <div className="meta">
-                      <p className={`memo ${item.memo ? "" : "none"}`}>
+                      <p className={`memo ${item.memo || item.summary ? "" : "none"}`}>
                         {fresh.has(item.id) && <span className="tag">新規</span>}
-                        {item.memo || "メモなし"}
+                        {/* メモがなければ、要約の1行目を見出しにする */}
+                        {item.memo || item.summary.split("\n")[0] || "メモなし"}
                       </p>
+                      {analyzingId === item.id ? (
+                        <p className="summary-line muted">要約しています…</p>
+                      ) : (
+                        item.memo &&
+                        item.summary && (
+                          <p className="summary-line">{item.summary.split("\n")[0]}</p>
+                        )
+                      )}
                       <p className="date">{formatWhen(item.createdAt, nowDate)} に保存</p>
                       {item.remindAt && (
                         <p className="remind">
@@ -473,6 +516,8 @@ export function ScreenshotApp({
           onClose={() => setOpenId(null)}
           onUpdate={(patch) => void update(opened.id, patch)}
           onDelete={() => void remove(opened.id)}
+          analyzing={analyzingId === opened.id}
+          onReanalyze={() => void analyze(opened)}
         />
       )}
 

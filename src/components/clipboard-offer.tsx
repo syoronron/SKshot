@@ -61,7 +61,10 @@ export function ClipboardOffer({ onAdd }: { onAdd: (files: File[]) => Promise<vo
       const hash = await hashOf(blob);
       if (hash === storage.get(LAST_KEY)) return;
       const ext = blob.type.split("/")[1] || "png";
-      const file = new File([blob], `clipboard-${Date.now()}.${ext}`, { type: blob.type, lastModified: Date.now() });
+      const file = new File([blob], `clipboard-${Date.now()}.${ext}`, {
+        type: blob.type,
+        lastModified: Date.now(),
+      });
       setOffer((prev) => {
         if (prev?.hash === hash) return prev;
         if (prev) URL.revokeObjectURL(prev.url);

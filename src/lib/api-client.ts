@@ -8,6 +8,9 @@ export type Screenshot = {
   createdAt: number;
   remindAt: number | null;
   remindedAt: number | null;
+  text: string;
+  summary: string;
+  analyzedAt: number | null;
 };
 
 export type View = "all" | "reminders";
@@ -76,7 +79,14 @@ export const api = {
     return { saved, rejected };
   },
 
-  update: async (id: string, patch: { memo?: string; remindAt?: number | null }) =>
+  update: async (
+    id: string,
+    patch: {
+      memo?: string;
+      remindAt?: number | null;
+      analysis?: { text: string; summary: string };
+    },
+  ) =>
     (
       await ok(await fetch(`/api/screenshots/${id}`, { method: "PATCH", ...json(patch) }))
     ).json() as Promise<Screenshot>,
@@ -118,7 +128,9 @@ export async function isPushSubscribed(): Promise<boolean> {
 /** 通知を許可してもらい、プッシュ購読をサーバーに登録する */
 export async function subscribePush(): Promise<boolean> {
   if (!pushSupported()) return false;
-  const { publicKey } = (await (await ok(await fetch("/api/push/key"))).json()) as { publicKey: string | null };
+  const { publicKey } = (await (await ok(await fetch("/api/push/key"))).json()) as {
+    publicKey: string | null;
+  };
   if (!publicKey) return false; // サーバーに通知の鍵が設定されていない
   if ((await Notification.requestPermission()) !== "granted") return false;
   const reg = await navigator.serviceWorker.ready;

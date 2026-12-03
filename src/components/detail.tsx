@@ -9,11 +9,17 @@ export function Detail({
   onClose,
   onUpdate,
   onDelete,
+  analyzing,
+  onReanalyze,
 }: {
   item: Screenshot;
   onClose: () => void;
   onUpdate: (patch: { memo?: string; remindAt?: number | null }) => void;
   onDelete: () => void;
+  /** 今この画像を要約しているか */
+  analyzing: boolean;
+  /** もう一度読み取って要約する */
+  onReanalyze: () => void;
 }) {
   const [memo, setMemo] = useState(item.memo);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -22,9 +28,6 @@ export function Detail({
   const due = item.remindAt !== null && !item.remindedAt && item.remindAt <= now.getTime();
 
   const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  });
   // 開いたときだけフォーカスを移す（再描画のたびに奪わない）
   useEffect(() => {
     closeRef.current?.focus();
@@ -50,9 +53,17 @@ export function Detail({
   }, []);
 
   const saveMemo = () => memo !== item.memo && onUpdate({ memo });
+  // 閉じるときは、入力途中のメモも保存する（Esc や外側のタップでは入力欄の blur が起きないため）
+  const close = () => {
+    saveMemo();
+    onClose();
+  };
+  useEffect(() => {
+    onCloseRef.current = close;
+  });
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" onClick={close}>
       <section
         ref={dialogRef}
         className="modal"
@@ -63,7 +74,7 @@ export function Detail({
       >
         <div className="modal-head">
           <h2 id="detailTitle">スクショの詳細</h2>
-          <button ref={closeRef} className="btn" onClick={onClose}>
+          <button ref={closeRef} className="btn" onClick={close}>
             閉じる
           </button>
         </div>
@@ -91,6 +102,34 @@ export function Detail({
                 onChange={(e) => setMemo(e.target.value)}
                 onBlur={saveMemo}
               />
+            </div>
+
+            <div className="field" role="group" aria-labelledby="summaryTitle">
+              <span className="field-title" id="summaryTitle">
+                要約
+              </span>
+              <div className="box summary-box" aria-live="polite">
+                {analyzing ? (
+                  <p className="muted">画像の文字を読み取っています…（数秒〜数十秒）</p>
+                ) : item.analyzedAt === null ? (
+                  <p className="muted">まだ要約していません</p>
+                ) : (
+                  item.summary.split("\n").map((line, i) => (
+                    <p key={i} className={i === 0 ? "summary-head" : undefined}>
+                      {line}
+                    </p>
+                  ))
+                )}
+              </div>
+              {item.text && !analyzing && (
+                <details className="ocr-text">
+                  <summary>読み取った文字を見る</summary>
+                  <pre>{item.text}</pre>
+                </details>
+              )}
+              <button type="button" className="btn" disabled={analyzing} onClick={onReanalyze}>
+                {item.analyzedAt === null ? "要約する" : "もう一度読み取る"}
+              </button>
             </div>
 
             <div className="field" role="group" aria-labelledby="remindTitle">
